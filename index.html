@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">    
+    <title>Formulario Inspección EPAR</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    
+    <style>
+        /* --- ESTILOS VISUAIS DO FORMULARIO (Non se usan no PDF, só en pantalla) --- */
+        :root {
+            --primary-color: #007bff; 
+            --secondary-color: #28a745;
+            --bg-light: #f4f7f9;
+            --border-color: #ced4da;
+            --text-color: #495057;
+            --danger-color: #dc3545;
+        }
+
+        body { font-family: 'Arial', sans-serif; padding: 0; margin: 0; background-color: var(--bg-light); color: var(--text-color); }
+        .container { max-width: 800px; margin: 20px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); border-top: 5px solid var(--primary-color); }
+        
+        h1 { color: #333; text-align: center; margin-bottom: 30px; font-size: 1.8em; padding-bottom: 0; border-bottom: none; }
+        h2 { color: var(--primary-color); border-bottom: 2px solid var(--primary-color); padding-bottom: 8px; margin-top: 35px; font-size: 1.5em; font-weight: bold; }
+        h3 { color: #555; margin-top: 25px; font-size: 1.2em; padding-bottom: 5px; border-bottom: 1px dashed var(--border-color); }
+        h4 { color: #0099ff; margin-top: 10px; font-size: 1em; }
+
+        label { display: block; margin-top: 15px; font-weight: bold; font-size: 0.95em; }
+        input[type="text"], input[type="datetime-local"], select, textarea, input[type="number"] { 
+            width: 100%; padding: 10px; margin-top: 5px; border: 1px solid var(--border-color); border-radius: 6px; box-sizing: border-box; 
+        }
+        .inspector-datos { display: flex; gap: 15px; margin-bottom: 20px; } 
+        .inspector-datos > div { flex: 1; min-width: 48%; }
+
+        .seccion-item { border: 1px solid #e9ecef; background-color: #f8f9fa; padding: 20px; margin-top: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+        .btn-accion { display: block; width: 100%; padding: 12px 20px; margin-top: 25px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1em; }
+        #btnGenerar { background-color: var(--secondary-color); color: white; }
+        #btnAddEvacuacion, #btnAddAtraccion { background-color: var(--primary-color); color: white; }
+        .seccion-item button[type="button"] { background-color: var(--danger-color) !important; color: white !important; margin-top: 15px; padding: 8px 15px; border-radius: 4px; width: auto !important; float: right; }
+
+        .radio-group label { display: inline-block; margin-right: 20px; font-weight: normal; margin-top: 5px; }
+
+        .firma-container { margin-top: 25px; border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; background-color: #fff; }
+        .firma-container canvas { border: 1px solid #ccc; background-color: #fafafa; width: 100%; height: 100px; border-radius: 4px; }
+        .firma-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 30px; margin-top: 20px; }
+        .firma-col { flex: 1; min-width: 300px; }
+    </style>
+</head>
+<body>
+    <div class="container" id="contenedorPrincipal">
+        <h1>Inspección EPAR - Acta de Seguridade</h1>
+        
+        <h2>1. Datos da Inspección</h2>
+        
+        <label for="evento">Nome do Evento/Recinto:</label>
+        <input type="text" id="evento" name="evento" placeholder="Ex: Pavillón da Solaina" required>
+        
+        <label for="fecha">Data e Hora da Inspección:</label>
+        <input type="datetime-local" id="fecha" name="fecha" required>
+
+        <h3>Inspector Responsable</h3>
+        <label for="inspector">Nome Completo:</label>
+        <input type="text" id="inspector" name="inspector" placeholder="Ex: Daniel Lorenzo Mirón" required>
+        
+        <div class="inspector-datos">
+             <div>
+                <label for="dni_inspector">DNI:</label>
+                <input type="text" id="dni_inspector" name="dni_inspector" placeholder="Ex: 12345678X" required>
+            </div>
+            <div>
+                <label for="telefono_inspector">Teléfono:</label>
+                <input type="text" id="telefono_inspector" name="telefono_inspector" placeholder="Ex: 600112233" required>
+            </div>
+        </div>
+
+        <h2>2. Cumprimento EPAR Xeral do Recinto</h2>
+        
+        <label for="proxecto_tecnico">Proxecto Técnico do Evento:</label>
+        <select id="proxecto_tecnico" name="proxecto_tecnico" required>
+            <option value="">Seleccione...</option>
+            <option value="Conforme">Conforme e Presentado</option>
+            <option value="NonPrecisa">Non Precisa (Segundo lexislación)</option>
+            <option value="Pendiente">Pendente / Non Presentado</option>
+        </select>
+
+        <label for="rebt">REBT (Regulamento Electrotécnico de Baixa Tensión):</label>
+        <select id="rebt" name="rebt" required>
+            <option value="">Seleccione...</option>
+            <option value="Conforme">Instalacións Xerais Conformes</option>
+            <option value="NonPrecisa">Non Precisa (Segundo actividade)</option>
+            <option value="Incumprimento">Incumprimento Detectado</option>
+        </select>
+
+        <label for="licenza">Licenza de Actividade/Apertura:</label>
+        <select id="licenza" name="licenza" required>
+            <option value="">Seleccione...</option>
+            <option value="Conforme">Conforme (Presentada e Vixente)</option>
+            <option value="Pendiente">Pendente de Revisión/Caducada</option>
+            <option value="NoPresentada">Non Presentada</option>
+        </select>
+        
+        <label for="seguro_rc">Seguro de Responsabilidade Civil (RC):</label>
+        <select id="seguro_rc" name="seguro_rc" required>
+            <option value="">Seleccione...</option>
+            <option value="Vixente">Vixente e Adecuado ao Risco</option>
+            <option value="Anual">Anual (Ex: Deportes)</option>
+            <option value="NonVixente">Non Vixente / Inadecuado</option>
+        </select>
+        
+        <label for="aforo">Aforo Autorizado (Segundo Licenza):</label>
+        <input type="number" id="aforo" name="aforo" placeholder="Ex: 500" required>
+        
+        <label for="aforo_real">Estimación de Aforo Real no momento da inspección:</label>
+        <input type="number" id="aforo_real" name="aforo_real" placeholder="Ex: 450">
+
+        <h3>2.1 Condicións de Evacuación (Saídas Específicas)</h3>
+        
+        <div id="contenedorEvacuacion">
+            </div>
+
+        <button type="button" id="btnAddEvacuacion" class="btn-accion">➕ Engadir Saída (Ex: S1, S2, P.ENT)</button>
+        
+        <label for="obs_evacuacion_xeral">Observacións Xerais de Evacuación (Aplicable a todas as zonas):</label>
+        <textarea id="obs_evacuacion_xeral" rows="2" placeholder="Ex: Nas zonas das saídas non se instalaron elementos que puideran dificultar a evacuación."></textarea>
+        
+        
+        <h3>2.2 Medios Contra Incendios</h3>
+        <label>Equipamento e Plan de Seguridade (Recollidos e Sinalizados):</label>
+        <div class="radio-group">
+            <label><input type="radio" name="incendios" value="Conforme" checked> Conforme e Operativos</label>
+            <label><input type="radio" name="incendios" value="Incumprimento"> Incumprimento (Inaccesibles ou Inoperativos)</label>
+        </div>
+        
+        <label for="foto_incendios">Foto Evidencia (Extintores/BIES):</label>
+        <input type="file" id="foto_incendios" accept="image/*" capture="camera" multiple onchange="previsualizarFoto(this, 'foto_incendios')">
+        <div id="preview_foto_incendios" class="preview-fotos" style="margin-top: 5px;"></div>
+        
+        <label for="obs_incendios">Observacións Medios Contra Incendios:</label>
+        <textarea id="obs_incendios" rows="2"></textarea>
+
+        <h3>2.3 Medios Sanitarios e Tráfico</h3>
+        <label for="sanitarios">Medios Sanitarios/Primeiros Auxilios:</label>
+        <select id="sanitarios">
+            <option value="Adecuado">Adecuado ao risco e aforo</option>
+            <option value="Deficiente">Deficiente ou Insuficiente</option>
+            <option value="Non_Aplica">Non Aplica</option>
+        </select>
+        <label for="trafico">Medidas de Tráfico e Accesos (Viais, Aparcamento):</label>
+        <div class="radio-group">
+            <label><input type="radio" name="trafico" value="Conforme" checked> Conformes e Sinalizadas</label>
+            <label><input type="radio" name="trafico" value="Incumprimento"> Incumprimento (Desordenadas/Risco)</label>
+        </div>
+        <label for="obs_general">Observacións Adicionais Xerais:</label>
+        <textarea id="obs_general" rows="3" placeholder="Ex: Incidencias por goteiras, cableado sen protección, etc."></textarea>
+        
+        <h2>3. Inspección Específica de Atraccións/Instalacións Temporais</h2>
+        
+        <div id="contenedorAtracciones">
+            </div>
+
+        <button type="button" id="btnAddAtraccion" class="btn-accion">➕ Engadir Inspección de Instalación/Atracción</button>
+        
+        <h2>4. Conclusión da Acta e Sinaturas</h2>
+        
+        <label for="veredicto">Veredicto Final EPAR:</label>
+        <select id="veredicto" name="veredicto" required>
+            <option value="APTO" selected>APTO para Operación</option>
+            <option value="APTO-Condicional">APTO, Suxeito a Corrección Inmediata (Incidencias Menores)</option>
+            <option value="FORA-SERVIZO">FORA DE SERVIZO (Incumprimento Grave)</option>
+        </select>
+        
+        <label for="obs_final">Resumo de Accións Correctivas ou Incumprimentos:</label>
+        <textarea id="obs_final" rows="5"></textarea>
+        
+        <div class="firma-row">
+            <div class="firma-col firma-container">
+                <label>Sinatura do Inspector (Obrigatoria):</label>
+                <canvas id="canvasFirmaInspector"></canvas>
+                <button type="button" onclick="limpiarFirma('Inspector')" style="width: 100%;">Limpar Sinatura</button>
+            </div>
+            
+            <div class="firma-col firma-container">
+                <label for="responsable_evento">Nome do Responsable do Evento (Titular):</label>
+                <input type="text" id="responsable_evento" placeholder="Ex: Titular CH GAMAM (Opcional)"> 
+                <label>Sinatura do Responsable do Evento (Opcional):</label>
+                <canvas id="canvasFirmaResponsable"></canvas>
+                <button type="button" onclick="limpiarFirma('Responsable')" style="width: 100%;">Limpar Sinatura</button>
+            </div>
+        </div>
+          <button id="btnGenerar" class="btn-accion" onclick="generarPDFyEnviar()">
+        📄 Xerar Acta PDF e Enviar por Email
+    	</button>
+        </div>
+
+    <script>
+        // Objeto global para almacenar los datos Base64 de las imágenes
+        const imageBase64Data = {};
+        
+        // --- INICIALIZACIÓN DE SINATURAS ---
+        const canvasInspector = document.getElementById('canvasFirmaInspector');
+        const signaturePadInspector = new SignaturePad(canvasInspector, { backgroundColor: 'rgb(255, 255, 255)' });
+        
+        const canvasResponsable = document.getElementById('canvasFirmaResponsable');
+        const signaturePadResponsable = new SignaturePad(canvasResponsable, { backgroundColor: 'rgb(255, 255, 255)' });
+
+        let EMPTY_SIGNATURE_DATAURL = '';
+
+        function limpiarFirma(tipo) {
+            if (tipo === 'Inspector') {
+                signaturePadInspector.clear();
+            } else if (tipo === 'Responsable') {
+                signaturePadResponsable.clear();
+            }
+        }
+        
+        function resizeCanvas() {
+            const resize = (canvas, pad) => {
+                const ratio = Math.max(window.devicePixelRatio || 1, 1);
+                canvas.width = canvas.offsetWidth * ratio;
+                canvas.height = canvas.offsetHeight * ratio;
+                canvas.getContext("2d").scale(ratio, ratio);
+                pad.clear();
+            };
+            resize(canvasInspector, signaturePadInspector);
+            resize(canvasResponsable, signaturePadResponsable);
+            
+            EMPTY_SIGNATURE_DATAURL = signaturePadInspector.toDataURL("image/png");
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); 
+        
+        let contadorAtracciones = 0;
+        let contadorEvacuacion = 0; 
+
+        document.getElementById('btnAddAtraccion').addEventListener('click', agregarAtraccion);
+        document.getElementById('btnAddEvacuacion').addEventListener('click', agregarSaidaEvacuacion); 
+
+        function eliminarItem(id) {
+            document.getElementById(id).remove();
+        }
+        
+        /**
+         * Lee una imagen como Base64 y la almacena en el objeto global.
+         * @param {File} file - El objeto File de la imagen.
+         * @param {string} key - La clave para almacenar en imageBase64Data.
+         */
+        function readImageAsBase64(file, key) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    // Almacenar el Base64
+                    imageBase64Data[key] = e.target.result;
+                    resolve(e.target.result);
+                };
+                reader.onerror = (e) => {
+                    console.error("Error al leer la imagen:", e);
+                    reject(e);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        /**
+         * Muestra una previsualización de la imagen y guarda el Base64.
+         */
+        async function previsualizarFoto(input, id) {
+            const preview = document.getElementById(`preview_${id}`);
+            preview.innerHTML = ''; 
+            
+            // Limpiamos los datos anteriores para esta clave
+            // Iteramos para borrar todas las claves que empiezan por este ID
+            Object.keys(imageBase64Data).forEach(key => {
+                if (key.startsWith(id + '_')) { // <-- 'id' es el ID del input (e.g., foto_incendios)
+                    delete imageBase64Data[key];
+                }
+            });
+            
+            if (input.files && input.files.length > 0) {
+                const files = Array.from(input.files);
+                const base64Promises = files.map((file, index) => {
+                    // Usamos una clave única para cada archivo (ej: foto_incendios_0, foto_incendios_1)
+                    const key = `${id}_${index}`;
+                    return readImageAsBase64(file, key).then(base64 => {
+                        const img = document.createElement('img');
+                        img.src = base64;
+                        img.style.maxWidth = '100px';
+                        img.style.maxHeight = '100px';
+                        img.style.marginRight = '10px';
+                        img.style.marginBottom = '5px';
+                        preview.appendChild(img);
+                    });
+                });
+                
+                // Esperamos a que todas las imágenes se carguen y se almacenen en Base64Data
+                await Promise.all(base64Promises);
+            }
+        }
+        
+        function agregarSaidaEvacuacion() {
+            contadorEvacuacion++;
+            const contenedor = document.getElementById('contenedorEvacuacion');
+            const id = contadorEvacuacion;
+            
+            const htmlSaida = `
+                <div class="seccion-item" id="saida_${id}">
+                    <h4>Saída de Evacuación #${id}</h4>
+                    <label for="saida_id_${id}">Identificador da Saída (Ex: S1, P.ENT):</label>
+                    <input type="text" id="saida_id_${id}" placeholder="Ex: S${id}" required>
+                    
+                    <label for="saida_localizacion_${id}">Localización/Descrición:</label>
+                    <input type="text" id="saida_localizacion_${id}" placeholder="Ex: Saída principal do recibidor ao exterior" required>
+
+                    <label for="saida_estado_${id}">Estado e Condicións:</label>
+                    <select id="saida_estado_${id}">
+                        <option value="Conforme">Conforme (Libre de obstáculos)</option>
+                        <option value="Incumprimento">Incumprimento (Obstruída / Sinalización deficiente)</option>
+                    </select>
+
+                    <label for="saida_obs_${id}">Observacións Específicas:</label>
+                    <textarea id="saida_obs_${id}" rows="1"></textarea>
+                    
+                    <button type="button" onclick="eliminarItem('saida_${id}')" style="float:none; margin-top: 15px;">Eliminar Saída</button>
+                </div>
+            `;
+            contenedor.insertAdjacentHTML('beforeend', htmlSaida);
+        }
+
+
+        function agregarAtraccion() {
+            contadorAtracciones++;
+            const contenedor = document.getElementById('contenedorAtracciones');
+            const id = contadorAtracciones;
+            
+            // 💡 Se establece la clave de ID del input file correctamente
+            const fotoInputId = `foto_evidencia_atraccion_${id}`; 
+            
+            const htmlAtraccion = `
+                <div class="seccion-item" id="atraccion_${id}">
+                    <h3>Instalación/Atracción ${id}: Detalle</h3>
+                    <label for="atraccion_nombre_${id}">Nome da Instalación/Atracción:</label>
+                    <input type="text" id="atraccion_nombre_${id}" placeholder="Ex: Levantamentos / Equipos de Son" required>
+                    
+                    <label for="revision_tecnica_${id}">Revisión Técnica (ITV) Vixente:</label>
+                    <select id="revision_tecnica_${id}">
+                        <option value="Si">Si, Acreditada</option>
+                        <option value="Non_aplica">Non Aplica</option>
+                        <option value="No">Non / Caducada</option>
+                    </select>
+                    
+                    <label for="estructural_${id}">Estrutura/Soporte (Integridade e Anclaxes):</label>
+                    <select id="estructural_${id}">
+                        <option value="Conforme">Conforme</option>
+                        <option value="Incumprimento">Incumprimento (Risco)</option>
+                    </select>
+
+                    <label for="electricas_${id}">Instalacións Eléctricas (Cableado, Proteccións):</label>
+                    <select id="electricas_${id}">
+                        <option value="Conforme">Conforme (Aisladas e Protexidas)</option>
+                        <option value="Incumprimento">Incumprimento (Risco)</option>
+                    </select>
+
+                    <label for="seguridad_${id}">Sistemas de Seguridade (Barras, Freos, Emerxencia):</label>
+                    <select id="seguridad_${id}">
+                        <option value="Conforme">Conforme (Operativos e Probados)</option>
+                        <option value="Incumprimento">Incumprimento (Fallos)</option>
+                    </select>
+
+                    <label for="${fotoInputId}">Foto Evidencia (Incidencias/Certificado):</label>
+                    <input type="file" id="${fotoInputId}" accept="image/*" capture="camera" multiple onchange="previsualizarFoto(this, '${fotoInputId}')">
+                    <div id="preview_${fotoInputId}" class="preview-fotos" style="margin-top: 5px;"></div>
+                    
+                    <label for="obs_atraccion_${id}">Observacións Específicas da Instalación:</label>
+                    <textarea id="obs_atraccion_${id}" rows="2"></textarea>
+                    
+                    <button type="button" onclick="eliminarItem('atraccion_${id}')" style="float:none; margin-top: 15px;">Eliminar Instalación</button>
+                </div>
+            `;
+            contenedor.insertAdjacentHTML('beforeend', htmlAtraccion);
+        }
+        
+        /**
+         * Función para precargar todas las imágenes Base64 antes de que html2canvas las capture.
+         */
+        function preloadBase64Images(base64Images) {
+            if (base64Images.length === 0) {
+                return Promise.resolve();
+            }
+            
+            const promises = base64Images.map(base64 => {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => resolve();
+                    img.onerror = () => {
+                        console.warn("Error pre-cargando una imagen Base64. Esto podría ser un Base64 inválido o corrupción.");
+                        resolve(); // Resolvemos para que una mala imagen no detenga el PDF
+                    };
+                    img.src = base64;
+                });
+            });
+            
+            return Promise.all(promises);
+        }
+
+        // --- FUNCIÓN DE EXTRACCIÓN DE DATOS ---
+        function getFormData() {
+            const data = {};
+            const formElements = document.querySelectorAll('#contenedorPrincipal input, #contenedorPrincipal select, #contenedorPrincipal textarea');
+
+            formElements.forEach(el => {
+                if (el.type !== 'file' && el.id) {
+                    if (el.type === 'radio' && !el.checked) {
+                        return;
+                    }
+                    data[el.id] = el.value.trim() || '';
+                }
+            });
+
+            const incendiosRadio = document.querySelector('input[name="incendios"]:checked');
+            data.incendios = incendiosRadio ? incendiosRadio.value : '';
+
+            const traficoRadio = document.querySelector('input[name="trafico"]:checked');
+            data.trafico = traficoRadio ? traficoRadio.value : '';
+
+            // Extracción de datos repetibles de Evacuación
+            data.evacuacion = [];
+            document.querySelectorAll('#contenedorEvacuacion .seccion-item').forEach(item => {
+                const itemData = {};
+                itemData.id = item.querySelector('[id^="saida_id_"]') ? item.querySelector('[id^="saida_id_"]').value.trim() : '';
+                itemData.localizacion = item.querySelector('[id^="saida_localizacion_"]') ? item.querySelector('[id^="saida_localizacion_"]').value.trim() : '';
+                itemData.estado = item.querySelector('[id^="saida_estado_"]') ? item.querySelector('[id^="saida_estado_"]').value.trim() : '';
+                itemData.obs = item.querySelector('[id^="saida_obs_"]') ? item.querySelector('[id^="saida_obs_"]').value.trim() : '';
+                
+                if (itemData.id || itemData.localizacion || itemData.obs) {
+                     data.evacuacion.push(itemData);
+                }
+            });
+
+            // Extracción de datos repetibles de Atraccións
+            data.atracciones = [];
+            document.querySelectorAll('#contenedorAtracciones .seccion-item').forEach(item => {
+                const itemData = {};
+                const idSuffix = item.id.split('_')[1];
+                
+                itemData.nombre = item.querySelector('[id^="atraccion_nombre_"]') ? item.querySelector('[id^="atraccion_nombre_"]').value.trim() : '';
+                itemData.revision_tecnica = item.querySelector('[id^="revision_tecnica_"]') ? item.querySelector('[id^="revision_tecnica_"]').value.trim() : '';
+                itemData.estructural = item.querySelector('[id^="estructural_"]') ? item.querySelector('[id^="estructural_"]').value.trim() : '';
+                itemData.electricas = item.querySelector('[id^="electricas_"]') ? item.querySelector('[id^="electricas_"]').value.trim() : '';
+                itemData.seguridad = item.querySelector('[id^="seguridad_"]') ? item.querySelector('[id^="seguridad_"]').value.trim() : '';
+                itemData.obs = item.querySelector('[id^="obs_atraccion_"]') ? item.querySelector('[id^="obs_atraccion_"]').value.trim() : '';
+                
+                // 💡 INCLUIR IMÁGENES DE ATRACCIONES
+                itemData.fotos = [];
+                const baseKey = `foto_evidencia_atraccion_${idSuffix}`;
+                Object.keys(imageBase64Data).forEach(key => {
+                    // Busca claves que comiencen con la clave del input ID + '_' (e.g., foto_evidencia_atraccion_1_0)
+                    if (key.startsWith(baseKey + '_')) { 
+                         itemData.fotos.push(imageBase64Data[key]);
+                    }
+                });
+                
+                 if (itemData.nombre || itemData.obs) {
+                     data.atracciones.push(itemData);
+                 }
+            });
+            
+            // 💡 INCLUIR IMÁGENES DE INCENDIOS
+            data.fotos_incendios = [];
+            Object.keys(imageBase64Data).forEach(key => {
+                // Busca claves que comiencen con la clave del input ID + '_' (e.g., foto_incendios_0)
+                if (key.startsWith('foto_incendios_')) {
+                     data.fotos_incendios.push(imageBase64Data[key]);
+                }
+            });
+            
+            return data;
+        }
+        
+        // Función para asegurar un formato de data consistente
+        const formatDateTime = (isoString) => {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            const options = { 
+                year: 'numeric', 
+                month: '2-digit', 
+                day: '2-digit', 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            };
+            return date.toLocaleDateString('gl-ES', options).replace(',', ' ás');
+        };
+
+        /**
+         * Genera el HTML para las imágenes Base64
+         * @param {Array<string>} photos - Array de strings Base64 de las imágenes.
+         */
+        function generatePhotoHtml(photos) {
+            if (!photos || photos.length === 0) return '';
+            
+            let html = `<div class="photo-grid">`;
+            photos.forEach(base64 => {
+                // Estilos inline con dimensiones fijas en mm para un cálculo preciso del espacio.
+                const inlineStyle = "width: 35mm !important; height: 30mm !important; object-fit: contain;";
+                html += `<img src="${base64}" class="report-photo" alt="Foto Evidencia" style="${inlineStyle}">`;
+            });
+            html += `</div>`;
+            return html;
+        }
+
+        // --- FUNCIÓN DE XERACIÓN DE HTML DO REPORTE (CSS con Paginación Forzada V29) ---
+        function generarHTMLReporte(data, firmaInspectorDataURL, firmaResponsableDataURL) {
+            
+            const styles = `
+                <style>
+                    body { font-family: Arial, sans-serif; font-size: 10pt; margin: 0; padding: 0; }
+                    .report-container { width: 100%; max-width: 750px; padding: 10px; box-sizing: border-box; }
+                    
+                    /* CRÍTICO V29: REGLAS DE SALTO DE PÁGINA SOLO POR CSS */
+                    h2 {
+                        page-break-before: always;
+                        page-break-after: avoid; 
+                        font-size: 14pt; color: #333; border-bottom: 1px solid #ccc; margin-top: 25px; padding-bottom: 5px;
+                    }
+                    /* EXCEPCIÓN: El primer h2 no debe saltar */
+                    h2:first-child { 
+                        page-break-before: auto !important; 
+                        margin-top: 0;
+                    }
+                    
+                    /* CRÍTICO V29: Aplicamos page-break-before: always a los items repetibles */
+                    .item-list { 
+                        page-break-inside: avoid !important; 
+                        page-break-after: avoid !important; 
+                        page-break-before: always; /* FORZADO MÁXIMO ANTES DE CADA UNO */
+                        margin-top: 10px;
+                        padding: 10px; border: 1px dashed #ced4da; border-radius: 5px; background-color: #fafafa;
+                    }
+                    /* Excepción: El primer item-list después de un h3 no debe saltar */
+                    .item-list:first-of-type {
+                        page-break-before: auto !important;
+                    }
+
+                    
+                    /* Reglas CRÍTICAS para evitar corte interno */
+                    .data-table, .conclusion, .signature-area, .photo-grid { 
+                        page-break-inside: avoid !important; 
+                        margin-top: 10px; 
+                    }
+                    
+                    h1 { font-size: 16pt; color: #007bff; text-align: center; margin-bottom: 20px; border-bottom: 2px solid #007bff; padding-bottom: 5px; }
+                    h3 { font-size: 12pt; color: #555; margin-top: 15px; }
+                    h4 { font-size: 11pt; color: #0099ff; padding: 5px 0; border-bottom: 1px dotted #ccc; }
+                    
+                    /* Estilos para las tablas de datos (impresión) */
+                    .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+                    .data-table td { padding: 5px 10px; border: 1px solid #ddd; vertical-align: top; line-height: 1.4; }
+                    .data-label { 
+                        background-color: #f8f8f8; 
+                        font-weight: bold; 
+                        width: 40%; 
+                    }
+                    .data-value { 
+                        width: 60%; 
+                        word-wrap: break-word; 
+                    }
+                    
+                    /* Estilos de Conclusión */
+                    .conclusion { margin-top: 30px; border: 2px solid #28a745; padding: 15px; border-radius: 8px; background-color: #f1fff1; }
+                    .veredicto { font-size: 14pt; font-weight: bold; color: #28a745; text-align: center; margin-bottom: 15px; }
+                    
+                    /* Área de firmas */
+                    .signature-area { width: 100%; margin-top: 40px; border-collapse: collapse; table-layout: fixed; page-break-inside: avoid !important; }
+                    .signature-area td { width: 50%; padding: 0 10px; text-align: center; vertical-align: top; }
+                    
+                    .signature-box { border: 1px solid #333; height: 80px; width: 95%; max-width: 350px; margin: 10px auto; }
+                    .signature-img { max-width: 100%; height: 80px; object-fit: contain; }
+                    .signature-label { font-weight: bold; margin-top: 5px; border-top: 1px solid #333; padding-top: 5px; display: block; }
+
+                    .report-photo { 
+                        border: 1px solid #ccc;
+                        flex-shrink: 0; 
+                        margin-bottom: 5px;
+                        width: 35mm; 
+                        height: 30mm;
+                        object-fit: contain;
+                    }
+                    
+                    /* AJUSTE: Cláusula de responsabilidad */
+                    .responsibility-clause { 
+                        font-size: 9pt; /* Ligeramente más grande */
+                        color: #777; 
+                        text-align: justify; 
+                        padding: 10px; 
+                        border: 1px solid #eee;
+                        background-color: #f9f9f9;
+                        margin-top: 25px; /* Ligeramente más de margen */
+                        page-break-inside: avoid !important; 
+                    }
+                </style>
+            `;
+
+            let html = `
+            <html>
+            <head>
+                ${styles}
+            </head>
+            <body>
+            <div class="report-container">
+            <h1>ACTA DE INSPECCIÓN EPAR</h1>
+            `;
+            
+            // Función de ayuda para añadir filas
+            const addRow = (label, value) => {
+                if (value || value === 0) {
+                    if (value === 'Seleccione...' || value === 'N/A' || value === '') return '';
+                    return `<tr><td class="data-label">${label}:</td><td class="data-value">${value}</td></tr>`;
+                }
+                return '';
+            };
+            
+            // --- 1. DATOS DE LA INSPECCIÓN ---
+            html += `<h2>1. Datos Xerais da Inspección</h2>`; 
+            html += `<table class="data-table"><tbody>`;
+            html += addRow('Evento/Recinto', data.evento || 'N/A');
+            html += addRow('Data e Hora', formatDateTime(data.fecha));
+            html += `<tr><td colspan="2" class="data-label" style="text-align:center; background-color: #e9f5ff;">Inspector Responsable</td></tr>`;
+            html += addRow('Nome', data.inspector);
+            html += addRow('DNI', data.dni_inspector);
+            html += addRow('Teléfono', data.telefono_inspector);
+            html += `</tbody></table>`;
+            
+            
+            // --- 2. CUMPRIMENTO EPAR XERAL ---
+            let eparGeneralHtml = '';
+            eparGeneralHtml += addRow('Proxecto Técnico do Evento', data.proxecto_tecnico);
+            eparGeneralHtml += addRow('REBT (Baixa Tensión)', data.rebt);
+            eparGeneralHtml += addRow('Licenza de Actividade/Apertura', data.licenza);
+            eparGeneralHtml += addRow('Seguro de Responsabilidade Civil (RC)', data.seguro_rc);
+            html += `<h2>2. Cumprimento EPAR Xeral do Recinto</h2>`; 
+            html += `<table class="data-table"><tbody>${eparGeneralHtml}`;
+            html += addRow('Aforo Autorizado', data.aforo);
+            html += addRow('Estimación de Aforo Real', data.aforo_real);
+            html += `</tbody></table>`;
+            
+
+            // --- 2.1 CONDICIÓNS DE EVACUACIÓN (REPETIBLE) ---
+            if (data.evacuacion && data.evacuacion.length > 0) {
+                html += `<h3>2.1 Condicións de Evacuación (Saídas Específicas)</h3>`;
+                data.evacuacion.forEach((saida, index) => {
+                    if (saida.id || saida.localizacion || saida.obs) { 
+                        // CRÍTICO V29: item-list tiene page-break-before: always
+                        html += `<div class="item-list ${index === 0 ? 'first-item-list' : ''}">`; 
+                        html += `<h4>Saída #${index + 1}: ${saida.id || 'N/A'}</h4>`;
+                        html += `<p><span class="bold">Localización:</span> ${saida.localizacion || 'N/A'}</p>`;
+                        html += `<p><span class="bold">Estado:</span> ${saida.estado || 'N/A'}</p>`;
+                        if (saida.obs) {
+                            html += `<p><span class="bold">Observacións:</span> ${saida.obs}</p>`;
+                        }
+                        html += `</div>`;
+                    }
+                });
+            }
+
+            // Observacións Xerais de Evacuación
+            if (data.obs_evacuacion_xeral) {
+                html += `<h3>Observacións Xerais de Evacuación</h3>`;
+                html += `<p>${data.obs_evacuacion_xeral}</p>`;
+            }
+
+
+            // --- 2.2 MEDIOS CONTRA INCENDIOS ---
+            let incendiosHtml = '';
+            incendiosHtml += addRow('Equipamento e Plan de Seguridade', data.incendios);
+            if (data.obs_incendios) {
+                incendiosHtml += `<tr><td class="data-label">Observacións:</td><td class="data-value">${data.obs_incendios}</td></tr>`;
+            }
+            if (incendiosHtml || (data.fotos_incendios && data.fotos_incendios.length > 0)) {
+                html += `<h3>2.2 Medios Contra Incendios</h3>`;
+                if(incendiosHtml) {
+                    html += `<table class="data-table"><tbody>${incendiosHtml}</tbody></table>`;
+                }
+                
+                // 💡 INCLUIR IMÁGENES DE INCENDIOS
+                if (data.fotos_incendios && data.fotos_incendios.length > 0) {
+                    html += `<h4>Fotos Evidencia:</h4>`;
+                    html += generatePhotoHtml(data.fotos_incendios);
+                }
+            }
+
+            // --- 2.3 MEDIOS SANITARIOS E TRÁFICO ---
+            let sanitariosTraficoHtml = '';
+            sanitariosTraficoHtml += addRow('Medios Sanitarios/Primeiros Auxilios', data.sanitarios);
+            sanitariosTraficoHtml += addRow('Medidas de Tráfico e Accesos (Viais, Aparcamento)', data.trafico);
+            if (data.obs_general) {
+                sanitariosTraficoHtml += `<tr><td class="data-label">Observacións Adicionais Xerais:</td><td class="data-value">${data.obs_general}</td></tr>`;
+            }
+            if (sanitariosTraficoHtml) {
+                html += `<h3>2.3 Medios Sanitarios e Tráfico</h3>`;
+                html += `<table class="data-table"><tbody>${sanitariosTraficoHtml}</tbody></table>`;
+            }
+
+
+            // --- 3. ATRACCIÓNS (REPETIBLE) ---
+            if (data.atracciones && data.atracciones.length > 0) {
+                html += `<h2>3. Inspección Específica de Instalacións Temporais</h2>`; 
+                data.atracciones.forEach((atraccion, index) => {
+                    if (atraccion.nombre || atraccion.obs) { 
+                         // CRÍTICO V29: item-list tiene page-break-before: always
+                        html += `<div class="item-list ${index === 0 ? 'first-item-list' : ''}">`;
+                        html += `<h4>Instalación/Atracción #${index + 1}: ${atraccion.nombre || 'Sen Nome'}</h4>`;
+                        
+                        let atraccionDetailsHtml = '';
+                        atraccionDetailsHtml += addRow('Revisión Técnica (ITV) Vixente', atraccion.revision_tecnica);
+                        atraccionDetailsHtml += addRow('Estrutura/Soporte', atraccion.estructural);
+                        atraccionDetailsHtml += addRow('Instalacións Eléctricas', atraccion.electricas);
+                        atraccionDetailsHtml += addRow('Sistemas de Seguridade', atraccion.seguridad);
+                        
+                        if (atraccionDetailsHtml) {
+                            html += `<table class="data-table"><tbody>${atraccionDetailsHtml}</tbody></table>`;
+                        }
+                        
+                        if (atraccion.obs) {
+                            html += `<p><span class="bold">Observacións Específicas:</span> ${atraccion.obs}</p>`;
+                        }
+                        
+                        // 💡 INCLUIR IMÁGENES DE ATRACCIONES
+                        if (atraccion.fotos && atraccion.fotos.length > 0) {
+                            html += `<p><span class="bold">Fotos Evidencia:</span></p>`;
+                            html += generatePhotoHtml(atraccion.fotos);
+                        }
+
+                        html += `</div>`;
+                    }
+                });
+            }
+
+            // --- 4. CONCLUSIÓN E SINATURAS ---
+            html += `<h2>4. Conclusión da Acta e Sinaturas</h2>`; 
+            
+            html += `<div class="conclusion">`;
+            html += `<div class="veredicto">VEREDICTO FINAL EPAR: ${data.veredicto || 'APTO'}</div>`;
+            if (data.obs_final) {
+                html += `<h3>Resumo de Accións Correctivas ou Incumprimentos:</h3>`;
+                html += `<p>${data.obs_final}</p>`;
+            }
+            html += `</div>`;
+            
+            // Área de Firmas usando estructura de TABLA
+            html += `<table class="signature-area"><tbody><tr>`;
+            
+            // Columna 1: Firma Inspector
+            html += `<td class="signature-col">`;
+            html += `<div class="signature-box">`;
+            if (firmaInspectorDataURL !== EMPTY_SIGNATURE_DATAURL) {
+                html += `<img src="${firmaInspectorDataURL}" class="signature-img">`;
+            } else {
+                html += `<div style="text-align:center; padding-top:25px; color:#dc3545;">SINATURA PENDENTE</div>`;
+            }
+            html += `</div>`;
+            html += `<span class="signature-label">Inspector (${data.dni_inspector || 'N/A'})</span>`;
+            html += `</td>`;
+
+            // Columna 2: Firma Responsable
+            html += `<td class="signature-col">`;
+            html += `<div class="signature-box">`;
+            if (firmaResponsableDataURL !== EMPTY_SIGNATURE_DATAURL) {
+                html += `<img src="${firmaResponsableDataURL}" class="signature-img">`;
+            } else {
+                 html += `<div style="text-align:center; padding-top:25px; color:#999;">Non Asinada</div>`;
+            }
+            html += `</div>`;
+            const responsableName = data.responsable_evento || 'AUSENTE / NON ASINA';
+            html += `<span class="signature-label">Responsable do Evento (${responsableName})</span>`;
+            html += `</td>`;
+            
+            html += `</tr></tbody></table>`; // Cierre de la tabla
+
+            // 💡 Cláusula de responsabilidad
+            html += `<div class="responsibility-clause">`;
+            html += `<p>O presente documento constitúe unha acta de inspección emitida para efectos informativos e **NON é unha autorización administrativa**. A súa validez queda condicionada á verificación e sinatura do responsable da inspección. A responsabilidade última, recae no **Organizador do evento**.</p>`;
+            html += `</div>`;
+            
+            // ✅ FIX V29: Añadir un espaciador al final para asegurar que el descargo es capturado por html2canvas.
+            html += `<div style="height: 20px; page-break-inside: avoid !important;"></div>`; 
+
+            html += `</div></body></html>`;
+            return html;
+        }
+
+        // --- FUNCIÓN GENERAR PDF (FINAL CON AJUSTES DE RENDERIZADO Y SCROLL) ---
+        async function generarPDFyEnviar() {
+            if (signaturePadInspector.isEmpty()) {
+                alert("Por favor, o Inspector debe asinar a acta antes de xerar o PDF.");
+                return;
+            }
+
+            const formData = getFormData();
+            const firmaInspectorDataURL = signaturePadInspector.toDataURL("image/png");
+            const firmaResponsableDataURL = signaturePadResponsable.toDataURL("image/png");
+
+            // 1. Recoger TODAS las imágenes Base64 para precarga
+            const allImages = [
+                ...(formData.fotos_incendios || []),
+                ...formData.atracciones.flatMap(a => a.fotos || [])
+            ];
+            
+            // 2. Esperar a que el navegador cargue todas las imágenes Base64
+            try {
+                const btn = document.getElementById("btnGenerar");
+                btn.innerText = "⏳ Cargando imágenes... Non peche esta ventá.";
+                
+                await preloadBase64Images(allImages);
+
+                btn.innerText = "⚙️ Xerando PDF...";
+
+            } catch(e) {
+                console.error("Error durante la precarga de imágenes", e);
+            } 
+            
+
+            const htmlReporte = generarHTMLReporte(formData, firmaInspectorDataURL, firmaResponsableDataURL);
+
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlReporte, "text/html");
+
+            const contenedorPrincipal = document.getElementById("contenedorPrincipal"); 
+            
+            let tempDiv = document.getElementById("tempPdfContainer");
+            if (tempDiv) tempDiv.remove();
+            tempDiv = document.createElement("div");
+            tempDiv.id = "tempPdfContainer";
+
+            tempDiv.innerHTML = doc.body.innerHTML;
+            document.body.appendChild(tempDiv);
+            
+            // 💡 SOLUCIÓN CRÍTICA: Asegurar que el contenedor temporal es renderizable y obtiene toda la altura
+            contenedorPrincipal.style.display = 'none'; 
+            tempDiv.style.position = 'relative'; 
+            tempDiv.style.width = '794px';      
+            tempDiv.style.height = 'auto';      
+            tempDiv.style.overflow = 'hidden';  
+
+            window.scrollTo(0, 0);
+            
+            const nomeEvento = document.getElementById("evento").value || "Sen_Nome";
+            const pdfFilename = `Acta_EPAR_${nomeEvento.replace(/\s+/g, "_")}_${new Date()
+                .toLocaleDateString("es-ES")
+                .replace(/\//g, "-")}.pdf`;
+
+            try {
+                // Mantenemos la espera de 500ms
+                await new Promise((r) => setTimeout(r, 500)); 
+
+                // 4. Capturamos la altura real calculada del contenido
+                const captureHeight = tempDiv.scrollHeight || tempDiv.offsetHeight;
+                
+                const opt = {
+                    margin: [10, 5, 10, 5], 
+                    filename: pdfFilename,
+                    html2canvas: {
+                        scale: 4, 
+                        useCORS: true,
+                        allowTaint: true,
+                        logging: false,
+                        backgroundColor: "#ffffff",
+                        scrollY: 0, 
+                        height: captureHeight,
+                    },
+                    jsPDF: { 
+                        unit: "mm", 
+                        format: "a4", 
+                        orientation: "portrait" 
+                    },
+                    // CRÍTICO V29: Eliminamos la configuración de `pagebreak` para delegar completamente en el CSS nativo
+                    pagebreak: { 
+                        mode: 'legacy', // Modo más simple que a veces respeta el CSS nativo
+                        avoid: ['.data-table', '.conclusion', '.signature-area', '.photo-grid', '.responsibility-clause']
+                    } 
+                };
+
+                // ✅ Captura do contido correctamente renderizado
+                await html2pdf().set(opt).from(tempDiv).save();
+
+                // ✉️ Abrir cliente de correo
+                const veredictoFinal = document.getElementById("veredicto").value || "";
+                const emailSubject = `ACTA EPAR - ${veredictoFinal} - ${nomeEvento}`;
+                const emailBody = `Xerouse a Acta de Inspección EPAR co veredicto final: ${veredictoFinal}.\n\n*PASO: ADXUNTE O ARQUIVO '${pdfFilename}' QUE SE DESCARGOU NO SEU DISPOSITIVO.*`;
+
+                setTimeout(() => {
+                    window.location.href = `mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}&cc=correo_destino@empresa.com`;
+                }, 800);
+            } catch (error) {
+                console.error("❌ Erro ao xerar PDF:", error);
+                alert("Houbo un erro crítico ao xerar o PDF. Consulta a consola para máis detalles.");
+            } finally {
+                // REESTABLECER O FORMULARIO PRINCIPAL
+                contenedorPrincipal.style.display = 'block'; 
+                if (tempDiv && tempDiv.parentNode) tempDiv.remove();
+                document.getElementById("btnGenerar").innerText = "📄 Xerar Acta PDF e Enviar por Email";
+            }
+        }
+
+
+        // Inicializar coa primeira sección de atracción e a primeira saída de evacuación
+        document.addEventListener('DOMContentLoaded', () => {
+             const now = new Date();
+             now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+             document.getElementById('fecha').value = now.toISOString().slice(0, 16);
+            
+             agregarSaidaEvacuacion(); 
+             agregarAtraccion(); 
+        });
+
+    </script>
+</body>
+</html>
